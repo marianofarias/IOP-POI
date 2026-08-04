@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>IOP Property Analyzer - Final</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: #f5f5f5; }
+        
+        .header { 
+            background: linear-gradient(135deg, #1f4e78 0%, #185fa5 100%);
+            color: white; 
+            padding: 15px; 
+            text-align: center; 
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        
+        .header h1 { font-size: 18px; margin: 0; }
+        .header p { font-size: 12px; opacity: 0.9; margin: 3px 0 0 0; }
+        .header .status { font-size: 11px; background: rgba(0,0,0,0.2); padding: 4px 12px; border-radius: 12px; display: inline-block; margin-top: 5px; }
+        
+        .tabs { display: flex; background: white; border-bottom: 2px solid #ddd; position: sticky; top: 60px; z-index: 50; }
+        .tab { flex: 1; padding: 12px; text-align: center; font-size: 13px; font-weight: 600; color: #666; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s; }
+        .tab.active { color: #378ADD; border-bottom-color: #378ADD; background: #f9f9f9; }
+        
+        .content { height: calc(100vh - 120px); overflow-y: auto; }
+        .section { display: none; padding: 15px; height: 100%; overflow-y: auto; }
+        .section.active { display: block; }
+        
+        .panel { 
+            background: white; 
+            border: 1px solid #ddd; 
+            border-radius: 8px; 
+            padding: 15px; 
+            margin-bottom: 15px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        
+        .panel h2 { font-size: 16px; color: #1f4e78; margin-bottom: 12px; font-weight: 600; }
+        .panel h3 { font-size: 14px; color: #333; margin: 12px 0 8px 0; font-weight: 600; }
+        
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 12px; color: #666; font-weight: 600; margin-bottom: 4px; }
+        .form-group label .required { color: #e34948; }
+        .form-group input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+        .form-group input:focus { outline: none; border-color: #378ADD; background: #f9f9f9; }
+        
+        .form-row { display: flex; gap: 8px; }
+        .form-row .form-group { flex: 1; }
+        
+        .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+        .form-row-3 .form-group { margin-bottom: 0; }
+        
+        button { 
+            width: 100%; 
+            padding: 12px; 
+            background: #378ADD; 
+            color: white; 
+            border: none; 
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 12px;
+            transition: background 0.2s;
+        }
+        
+        button:hover { background: #2e6eb5; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        
+        #mapGeo { width: 100%; height: 400px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 15px; margin-top: 15px; }
+        #mapAnalisis { width: 100%; height: 450px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 15px; }
+        
+        .slider-container { margin-bottom: 12px; }
+        .slider-container label { display: block; font-size: 12px; color: #666; margin-bottom: 8px; font-weight: 600; }
+        .slider-container input[type="range"] { width: 100%; cursor: pointer; }
+        .slider-value { display: inline-block; background: #378ADD; color: white; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; margin-left: 10px; }
+        
+        .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .metric { background: #f9f9f9; padding: 12px; border-radius: 4px; text-align: center; border: 1px solid #eee; }
+        .metric-label { font-size: 11px; color: #666; margin-bottom: 4px; text-transform: uppercase; font-weight: 600; }
+        .metric-value { font-size: 28px; font-weight: 700; color: #1f4e78; }
+        
+        .badge { display: inline-block; padding: 4px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; }
+        .badge-valoriza { background: #d4edda; color: #155724; }
+        .badge-neutral { background: #fff3cd; color: #856404; }
+        .badge-cerca { background: #d1ecf1; color: #0c5460; }
+        .badge-medio { background: #fff3cd; color: #856404; }
+        .badge-lejos { background: #e2e3e5; color: #383d41; }
+        
+        .score-box { background: linear-gradient(135deg, #378ADD 0%, #2e6eb5 100%); color: white; padding: 15px; border-radius: 8px; text-align: center; margin-bottom: 15px; }
+        .score-box .desc { font-size: 12px; margin-top: 8px; opacity: 0.9; }
+        
+        .info-box { background: #e3f2fd; border-left: 4px solid #378ADD; padding: 12px; border-radius: 4px; font-size: 12px; color: #1565c0; margin-bottom: 15px; }
+        
+        .legend-box { background: #f0f8ff; border-left: 4px solid #378ADD; padding: 12px; border-radius: 4px; font-size: 12px; color: #1565c0; margin-bottom: 15px; }
+        .legend-box h4 { margin-bottom: 8px; font-weight: 600; }
+        .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+        .legend-dot { font-size: 16px; min-width: 20px; }
+        
+        .message-box { padding: 12px; border-radius: 4px; margin-bottom: 12px; font-size: 13px; display: none; animation: slideIn 0.3s ease; }
+        .message-box.show { display: block; }
+        .message-success { background: #d4edda; color: #155724; border-left: 4px solid #28a745; }
+        .message-error { background: #f8d7da; color: #721c24; border-left: 4px solid #dc3545; }
+        .message-loading { background: #d1ecf1; color: #0c5460; border-left: 4px solid #17a2b8; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .empty { text-align: center; color: #999; padding: 20px; font-size: 13px; }
+        .hint { font-size: 11px; color: #999; margin-top: 4px; }
+        
+        .category-collapse { background: #f9f9f9; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 8px; overflow: hidden; }
+        .category-header { padding: 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: #333; transition: background 0.2s; }
+        .category-header:hover { background: #f0f0f0; }
+        .category-header .toggle { font-size: 16px; transition: transform 0.2s; }
+        .category-header.collapsed .toggle { transform: rotate(-90deg); }
+        .category-content { max-height: 1000px; overflow: hidden; transition: max-height 0.3s, padding 0.3s; padding: 12px; border-top: 1px solid #ddd; }
+        .category-header.collapsed + .category-content { max-height: 0; padding: 0 12px; }
+        
+        .category-list-item { padding: 8px 0; border-bottom: 1px solid #eee; font-size: 13px; }
+        .category-list-item:last-child { border-bottom: none; }
+        .category-list-name { font-weight: 500; color: #333; margin-bottom: 2px; }
+        .category-list-dist { font-size: 12px; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🏠 IOP Property Analyzer</h1>
+        <p>Análisis de amenities inmobiliarios - Cañuelas</p>
+        <div class="status" id="statusBar">Cargando POIs...</div>
+    </div>
+
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('geo')">📍 Geolocalización</div>
+        <div class="tab" onclick="switchTab('analisis')">📊 Análisis</div>
+    </div>
+
+    <div class="content">
+        <!-- SECCIÓN 1: GEOLOCALIZACIÓN -->
+        <div id="geo" class="section active">
+            <div class="panel">
+                <h2>📍 Ubicar la propiedad</h2>
+                
+                <div id="messageBox" class="message-box"></div>
+                
+                <h3>Datos de la propiedad</h3>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Calle <span class="required">*</span></label>
+                        <input type="text" id="calle" placeholder="Ej: Olavarría" />
+                    </div>
+                    <div class="form-group">
+                        <label>Número <span class="required">*</span></label>
+                        <input type="text" id="numero" placeholder="Ej: 350" />
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Intersección 1</label>
+                        <input type="text" id="interseccion1" placeholder="Opcional" />
+                    </div>
+                    <div class="form-group">
+                        <label>Intersección 2</label>
+                        <input type="text" id="interseccion2" placeholder="Opcional" />
+                    </div>
+                </div>
+
+                <div class="form-row-3">
+                    <div class="form-group">
+                        <label>Localidad</label>
+                        <input type="text" id="localidad" value="Cañuelas" />
+                    </div>
+                    <div class="form-group">
+                        <label>Partido</label>
+                        <input type="text" id="partido" value="Cañuelas" />
+                    </div>
+                    <div class="form-group">
+                        <label>Provincia</label>
+                        <input type="text" id="provincia" value="Buenos Aires" />
+                    </div>
+                </div>
+
+                <button onclick="buscarDireccion()">🔍 Buscar ubicación en el mapa</button>
+
+                <h3>Ajustar ubicación exacta</h3>
+                <div class="info-box">
+                    📌 Arrastra el marcador azul para ajustar. Las coordenadas se actualizarán automáticamente.
+                </div>
+
+                <div id="mapGeo"></div>
+
+                <h3>Coordenadas (Lat/Lon)</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Latitud</label>
+                        <input type="text" id="latGeo" placeholder="-35.0543" />
+                    </div>
+                    <div class="form-group">
+                        <label>Longitud</label>
+                        <input type="text" id="lonGeo" placeholder="-58.7607" />
+                    </div>
+                </div>
+
+                <button onclick="confirmarUbicacion()">✅ Confirmar ubicación y analizar</button>
+            </div>
+        </div>
+
+        <!-- SECCIÓN 2: ANÁLISIS -->
+        <div id="analisis" class="section">
+            <div class="panel">
+                <h2>📊 Análisis de Amenities</h2>
+                <div id="ubicacionConfirmada" style="background: #e8f5e9; padding: 12px; border-radius: 4px; margin-bottom: 15px; font-size: 13px; color: #1b5e20;"></div>
+
+                <div class="score-box">
+                    <div class="desc" id="scoreDesc">Analizando...</div>
+                </div>
+                
+                <div class="metrics">
+                    <div class="metric">
+                        <div class="metric-label">Amenities cercanos</div>
+                        <div class="metric-value" id="totalAmenities">0</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Que valorizan</div>
+                        <div class="metric-value" id="valorizan">0</div>
+                    </div>
+                </div>
+
+                <h3>Mapa de amenities</h3>
+                <div id="mapAnalisis"></div>
+                
+                <div class="slider-container">
+                    <label>Radio de análisis: <span class="slider-value" id="radiusDisplay">1000m</span></label>
+                    <input type="range" id="radioSlider" min="100" max="10000" step="100" value="1000" onchange="cambiarRadio()" oninput="cambiarRadio()">
+                    <div class="hint">Mínimo: 100m | Máximo: 10km</div>
+                </div>
+
+                <div class="legend-box">
+                    <h4>📏 Leyenda de distancias</h4>
+                    <div class="legend-item">
+                        <div class="legend-dot">📍</div>
+                        <div><strong>Muy cerca:</strong> < 500m</div>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot">📌</div>
+                        <div><strong>Cerca:</strong> 500m - 1,5km</div>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot">📍</div>
+                        <div><strong>Regular:</strong> 1,5km - 3km</div>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot">🌍</div>
+                        <div><strong>Lejos:</strong> > 3km</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>📍 Amenities por categoría</h2>
+                <div id="categoriesList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script>
+        const LOCATIONIQ_TOKEN = 'pk.f14bda148a3f1104a686a02631b473c1';
+        // API dinámico con Google Apps Script (v2 con CORS headers)
+        const API_URL = 'https://script.google.com/macros/s/AKfycbyiDQx8-dmo8jSO9fHtztdzDzrRZdgdXPe7lpemZJHSidBdIFyuIpqpiFZt0pn4rWhBDQ/exec';
+        
+        let poisData = [];
+        let mapGeo = null;
+        let mapAnalisis = null;
+        let markerGeo = null;
+        let ubicacionActual = { lat: -35.0543, lon: -58.7607 };
+        let radioActual = 1000;
+        let amenitiesCercanos = [];
+
+        function mostrarMensaje(texto, tipo = 'success') {
+            const box = document.getElementById('messageBox');
+            box.textContent = texto;
+            box.className = 'message-box show message-' + tipo;
+            setTimeout(() => box.classList.remove('show'), 4000);
+        }
+
+        function actualizarStatus(texto) {
+            document.getElementById('statusBar').textContent = texto;
+        }
+
+        function repararCoordenada(coord) {
+            if (!coord || coord.toString().trim() === '') return null;
+            coord = coord.toString().trim();
+            if (coord.includes('.') && coord.split('.').length > 2) {
+                const partes = coord.split('.');
+                const signo = partes[0];
+                const resto = partes.slice(1).join('');
+                const valor = parseFloat(signo + '.' + resto);
+                return isNaN(valor) ? null : valor;
+            }
+            const valor = parseFloat(coord);
+            return isNaN(valor) ? null : valor;
+        }
+
+        async function cargarPoisDesdeSheet() {
+            actualizarStatus('📥 Cargando POIs del Google Sheet...');
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                
+                poisData = data.data || [];
+                
+                const validos = poisData.filter(p => p.lat && p.lon).length;
+                actualizarStatus(`✅ ${validos} POIs cargados correctamente`);
+                mostrarMensaje(`✅ ${validos} POIs cargados del Google Sheet`, 'success');
+            } catch (error) {
+                console.error('Error:', error);
+                actualizarStatus('❌ Error al cargar - Verifica tu API_URL');
+                mostrarMensaje('❌ Error cargando POIs - Configura tu API_URL', 'error');
+            }
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            event.target.classList.add('active');
+            if (tab === 'analisis' && mapAnalisis) {
+                setTimeout(() => mapAnalisis.invalidateSize(), 200);
+            }
+        }
+
+        function iniciarMapaGeo() {
+            if (mapGeo) mapGeo.remove();
+            mapGeo = L.map('mapGeo').setView([ubicacionActual.lat, ubicacionActual.lon], 15);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(mapGeo);
+            
+            markerGeo = L.marker([ubicacionActual.lat, ubicacionActual.lon], { draggable: true }).addTo(mapGeo);
+            markerGeo.on('drag', actualizarCoordenadasDesdeMarker);
+            mapGeo.on('click', (e) => {
+                markerGeo.setLatLng(e.latlng);
+                actualizarCoordenadasDesdeMarker();
+            });
+        }
+
+        function actualizarCoordenadasDesdeMarker() {
+            const latlng = markerGeo.getLatLng();
+            ubicacionActual = { lat: latlng.lat, lon: latlng.lng };
+            document.getElementById('latGeo').value = latlng.lat.toFixed(4);
+            document.getElementById('lonGeo').value = latlng.lng.toFixed(4);
+        }
+
+        async function buscarDireccion() {
+            const calle = document.getElementById('calle').value.trim();
+            const numero = document.getElementById('numero').value.trim();
+            const localidad = document.getElementById('localidad').value.trim();
+            const provincia = document.getElementById('provincia').value.trim();
+            
+            if (!calle || !numero) {
+                mostrarMensaje('⚠️ Ingresa calle y número', 'error');
+                return;
+            }
+            
+            mostrarMensaje('🔍 Buscando...', 'loading');
+            const direccion = `${numero} ${calle}, ${localidad}, ${provincia}, Argentina`;
+            
+            try {
+                const response = await fetch(`https://us1.locationiq.com/v1/search?key=${LOCATIONIQ_TOKEN}&q=${encodeURIComponent(direccion)}&format=json`);
+                const resultado = await response.json();
+                
+                if (!resultado || resultado.length === 0) {
+                    mostrarMensaje('❌ No encontrada', 'error');
+                    return;
+                }
+                
+                const lat = parseFloat(resultado[0].lat);
+                const lon = parseFloat(resultado[0].lon);
+                
+                ubicacionActual = { lat, lon };
+                document.getElementById('latGeo').value = lat.toFixed(4);
+                document.getElementById('lonGeo').value = lon.toFixed(4);
+                
+                markerGeo.setLatLng([lat, lon]);
+                mapGeo.setView([lat, lon], 16);
+                
+                mostrarMensaje('✅ Ubicación encontrada', 'success');
+            } catch (error) {
+                mostrarMensaje('❌ Error en búsqueda', 'error');
+            }
+        }
+
+        function confirmarUbicacion() {
+            const calle = document.getElementById('calle').value.trim();
+            const numero = document.getElementById('numero').value.trim();
+            
+            if (!calle || !numero) {
+                mostrarMensaje('⚠️ Ingresa calle y número', 'error');
+                return;
+            }
+            
+            const lat = parseFloat(document.getElementById('latGeo').value);
+            const lon = parseFloat(document.getElementById('lonGeo').value);
+            
+            if (isNaN(lat) || isNaN(lon)) {
+                mostrarMensaje('⚠️ Coordenadas inválidas', 'error');
+                return;
+            }
+            
+            const direccion = `${calle} ${numero}, ${document.getElementById('localidad').value}`;
+            document.getElementById('ubicacionConfirmada').innerHTML = `<strong>📍 ${direccion}</strong><br/>Lat: ${lat.toFixed(4)}, Lon: ${lon.toFixed(4)}`;
+            
+            iniciarAnalisis();
+            switchTab('analisis');
+        }
+
+        function distancia(lat1, lon1, lat2, lon2) {
+            const R = 6371000;
+            const toRad = Math.PI / 180;
+            const dLat = (lat2 - lat1) * toRad;
+            const dLon = (lon2 - lon1) * toRad;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return Math.round(R * c);
+        }
+
+        function getDistanceCategory(distMetros) {
+            if (distMetros < 500) return { badge: 'cerca', texto: '📍 Muy cerca' };
+            if (distMetros < 1500) return { badge: 'medio', texto: '📌 Cerca' };
+            if (distMetros < 3000) return { badge: 'lejos', texto: '📍 Regular' };
+            return { badge: 'lejos', texto: '🌍 Lejos' };
+        }
+
+        function iniciarAnalisis() {
+            actualizarAnalisis();
+            iniciarMapaAnalisis();
+        }
+
+        function iniciarMapaAnalisis() {
+            if (mapAnalisis) mapAnalisis.remove();
+            mapAnalisis = L.map('mapAnalisis').setView([ubicacionActual.lat, ubicacionActual.lon], 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(mapAnalisis);
+            
+            L.circleMarker([ubicacionActual.lat, ubicacionActual.lon], {
+                radius: 10,
+                fillColor: '#378ADD',
+                color: '#fff',
+                weight: 3,
+                fillOpacity: 0.9
+            }).addTo(mapAnalisis).bindPopup('<b>Tu propiedad</b>');
+            
+            const circle = L.circle([ubicacionActual.lat, ubicacionActual.lon], {
+                radius: radioActual,
+                color: 'rgba(55, 138, 221, 0.3)',
+                fill: false,
+                weight: 2,
+                dashArray: '5, 5'
+            }).addTo(mapAnalisis);
+            
+            amenitiesCercanos.forEach(poi => {
+                let color = '#1b5e20';
+                if (poi.impacto === 'Neutral') color = '#e65100';
+                
+                L.circleMarker([poi.lat, poi.lon], {
+                    radius: 6,
+                    fillColor: color,
+                    color: '#fff',
+                    weight: 2,
+                    fillOpacity: 0.8
+                }).addTo(mapAnalisis).bindPopup(`<b>${poi.nombre}</b>`);
+            });
+            
+            const bounds = circle.getBounds();
+            mapAnalisis.fitBounds(bounds);
+        }
+
+        function actualizarAnalisis() {
+            amenitiesCercanos = [];
+            poisData.forEach(poi => {
+                const dist = distancia(ubicacionActual.lat, ubicacionActual.lon, poi.lat, poi.lon);
+                if (dist <= radioActual) {
+                    amenitiesCercanos.push({ ...poi, distancia: dist });
+                }
+            });
+            
+            amenitiesCercanos.sort((a, b) => a.distancia - b.distancia);
+            actualizarDashboard();
+            actualizarCategorias();
+        }
+
+        function actualizarDashboard() {
+            document.getElementById('totalAmenities').textContent = amenitiesCercanos.length;
+            document.getElementById('valorizan').textContent = amenitiesCercanos.filter(p => p.impacto === 'Valoriza').length;
+            
+            let desc = 'Bajo potencial - Pocos servicios';
+            if (amenitiesCercanos.length >= 15) desc = '✨ Excelente - Muy bien servida';
+            else if (amenitiesCercanos.length >= 10) desc = '✅ Bueno - Bien equipada';
+            else if (amenitiesCercanos.length >= 5) desc = '👍 Regular - Aceptable';
+            
+            document.getElementById('scoreDesc').textContent = desc;
+        }
+
+        function actualizarCategorias() {
+            const cats = {};
+            amenitiesCercanos.forEach(p => {
+                if (!cats[p.tipo]) cats[p.tipo] = [];
+                cats[p.tipo].push(p);
+            });
+            
+            const ordenado = Object.entries(cats).sort((a, b) => b[1].length - a[1].length);
+            
+            let html = '';
+            ordenado.forEach(([categoria, items]) => {
+                html += `
+                    <div class="category-collapse">
+                        <div class="category-header" onclick="toggleCategory(this)">
+                            <span><strong>${categoria}</strong> (${items.length})</span>
+                            <span class="toggle">▼</span>
+                        </div>
+                        <div class="category-content">
+                            ${items.map(poi => {
+                                const distCat = getDistanceCategory(poi.distancia);
+                                const distStr = poi.distancia >= 1000 ? (poi.distancia / 1000).toFixed(1) + ' km' : poi.distancia + ' m';
+                                return `<div class="category-list-item"><div class="category-list-name">${poi.nombre}</div><div class="category-list-dist">${distStr} <span class="badge badge-${distCat.badge}">${distCat.texto}</span></div></div>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('categoriesList').innerHTML = html || '<div class="empty">Sin amenities en este radio</div>';
+        }
+
+        function toggleCategory(header) {
+            header.classList.toggle('collapsed');
+        }
+
+        function cambiarRadio() {
+            radioActual = parseInt(document.getElementById('radioSlider').value);
+            document.getElementById('radiusDisplay').textContent = radioActual + 'm';
+            if (amenitiesCercanos.length > 0) {
+                actualizarAnalisis();
+                if (mapAnalisis) iniciarMapaAnalisis();
+            }
+        }
+
+        window.addEventListener('load', () => {
+            iniciarMapaGeo();
+            cargarPoisDesdeSheet();
+        });
+    </script>
+</body>
+</html>
